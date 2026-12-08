@@ -617,7 +617,7 @@ func (fs *FlagSet) AddFlag(cfg FlagConfig) (Flag, error) {
 }
 
 // AddStruct adds flags to the flag set from the given val, which must be a
-// pointer to a struct. Each exported field in that struct with a valid `ff:`
+// non-nil pointer to a struct. Each exported field in that struct with a valid `ff:`
 // struct tag corresponds to a unique flag in the flag set. Those fields must be
 // a supported [ffval.ValueType] or implement [flag.Value].
 //
@@ -644,6 +644,9 @@ func (fs *FlagSet) AddStruct(val any) error {
 	if outerVal.Kind() != reflect.Pointer {
 		return fmt.Errorf("value (%T) must be a pointer", val)
 	}
+	if outerVal.IsNil() {
+		return fmt.Errorf("value (%T) must be a non-nil pointer", val)
+	}
 
 	innerVal := outerVal.Elem()
 	innerTyp := innerVal.Type()
@@ -662,7 +665,10 @@ func (fs *FlagSet) AddStruct(val any) error {
 			fieldName = fieldTyp.Name
 		)
 
-		// Only care if it has `ff:` tag.
+		// Only exported fields with an `ff:` tag describe flags.
+		if !fieldTyp.IsExported() {
+			continue
+		}
 		fftag, ok := fieldTyp.Tag.Lookup("ff")
 		if !ok {
 			continue
