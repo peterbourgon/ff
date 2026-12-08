@@ -483,6 +483,36 @@ func TestFlagSet_structs(t *testing.T) {
 	})
 }
 
+func TestFlagSet_StructReflectionInputs(t *testing.T) {
+	t.Run("nil pointer", func(t *testing.T) {
+		fs := ff.NewFlagSet(t.Name())
+		var input *struct{}
+		if err := fs.AddStruct(input); err == nil {
+			t.Fatal("AddStruct accepted a nil struct pointer")
+		}
+	})
+
+	t.Run("unexported tagged field", func(t *testing.T) {
+		fs := ff.NewFlagSet(t.Name())
+		input := struct {
+			hidden string `ff:"long=hidden"`
+			Name   string `ff:"long=name"`
+		}{}
+		if err := fs.AddStruct(&input); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := fs.GetFlag("hidden"); ok {
+			t.Error("registered unexported field as a flag")
+		}
+		if err := fs.Parse([]string{"--name", "example"}); err != nil {
+			t.Fatal(err)
+		}
+		if input.Name != "example" {
+			t.Errorf("exported field = %q, want example", input.Name)
+		}
+	})
+}
+
 func TestFlagSet_StructIgnoreReset(t *testing.T) {
 	t.Parallel()
 
