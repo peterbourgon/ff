@@ -71,18 +71,18 @@ func (h Help) WriteTo(w io.Writer) (n int64, _ error) {
 
 	for i, s := range h {
 		if i > 0 {
-			nn, err := fmt.Fprintf(w, "\n")
+			nn, err := fmt.Fprint(w, "\n")
+			n += int64(nn)
 			if err != nil {
 				return n, err
 			}
-			n += int64(nn)
 		}
 
 		nn, err := s.WriteTo(w) // always ends in \n
+		n += nn
 		if err != nil {
 			return n, err
 		}
-		n += int64(nn)
 	}
 
 	return n, nil

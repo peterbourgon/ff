@@ -34,33 +34,39 @@ type Section struct {
 }
 
 // WriteTo implements [io.WriterTo], always ending with a newline.
-func (s Section) WriteTo(w io.Writer) (n int64, _ error) {
+func (s Section) WriteTo(w io.Writer) (int64, error) {
+	count := &countingWriter{destination: w}
 	if s.Title != "" {
-		nn, err := fmt.Fprint(w, ensureNewline(s.Title))
-		if err != nil {
-			return n, err
+		if _, err := fmt.Fprint(count, ensureNewline(s.Title)); err != nil {
+			return count.bytes, err
 		}
-		n += int64(nn)
 	}
 
-	dst, flush := w, func() error { return nil }
+	var dst io.Writer = count
+	flush := func() error { return nil }
 	if s.LineColumns {
-		tab := newTabWriter(w)
+		tab := newTabWriter(count)
 		dst, flush = tab, tab.Flush
 	}
 
 	for _, line := range s.Lines {
-		nn, err := fmt.Fprint(dst, ensureNewline(s.LinePrefix+line))
-		if err != nil {
-			return n, err
+		if _, err := fmt.Fprint(dst, ensureNewline(s.LinePrefix+line)); err != nil {
+			return count.bytes, err
 		}
-		n += int64(nn)
 	}
-	if err := flush(); err != nil {
-		return n, err
-	}
+	err := flush()
+	return count.bytes, err
+}
 
-	return n, nil
+type countingWriter struct {
+	destination io.Writer
+	bytes       int64
+}
+
+func (w *countingWriter) Write(p []byte) (int, error) {
+	n, err := w.destination.Write(p)
+	w.bytes += int64(n)
+	return n, err
 }
 
 // String returns a multi-line string representing the section.
